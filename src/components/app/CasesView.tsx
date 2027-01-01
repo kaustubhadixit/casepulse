@@ -96,16 +96,9 @@ export default function CasesView({
       <div className="mb-6">
         <div className="flex flex-wrap items-center gap-2">
           <JurisdictionBadge jurisdiction={jurisdiction} />
-          {jurisdiction === "UPC" ? (
-            <Button variant="outline" size="sm" onClick={() => navigate("/upc/analytics")}>
-              View analytics dashboard
-            </Button>
-          ) : null}
-          {jurisdiction === "DISTRICT_COURT" ? (
-            <Button variant="outline" size="sm" onClick={() => navigate("/analytics")}>
-              Global analytics
-            </Button>
-          ) : null}
+          <Button variant="outline" size="sm" onClick={() => navigate("/analytics")}>
+            Analytics
+          </Button>
         </div>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{meta.label}</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground sm:text-base">{meta.description}</p>

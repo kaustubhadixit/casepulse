@@ -54,10 +54,6 @@ interface CaseDetail {
 const backTarget: Record<string, string> = {
   DISTRICT_COURT: "/litigations",
   PTAB: "/ptab",
-  UPC: "/upc",
-  EPO_OPPOSITION: "/oppositions",
-  ITC: "/itc",
-  SEP: "/sep",
 };
 
 export default function CaseDetailView({ caseId }: { caseId: string }) {
