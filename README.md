@@ -101,7 +101,7 @@ The UI ships with **three hand-tuned color combinations**, switchable at runtime
 (persisted in `localStorage`, no flash on reload):
 
 | Theme | Mood | Palette |
-| --- | --- |
+| --- | --- | --- |
 | **Oxford** (default) | light editorial — law-journal / broadsheet | warm paper `#F6F3EC` · oxford blue `#2B4468` · brass `#B0884C` |
 | **Midnight** | dark terminal — financial-data desk | deep ink `#12151D` · gold `#E0AF4A` · teal `#57A8A0` |
 | **Verde** | dark botanical | forest ink `#182219` · verdigris `#7FB39A` · copper `#B0714A` |
@@ -175,7 +175,7 @@ All endpoints are relative to the app root. Session auth uses the `pp_session` h
 admin writes and sync require `role=ADMIN`.
 
 | Method | Endpoint | Description |
-| --- | --- |
+| --- | --- | --- |
 | POST | `/api/auth/register` | Create account `{email, password, name?}` |
 | POST | `/api/auth/login` | Sign in `{email, password}` |
 | POST | `/api/auth/logout` | Sign out |
