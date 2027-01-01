@@ -19,8 +19,8 @@ interface FirmRow {
   totalCases: number;
   plaintiffCases: number;
   defendantCases: number;
-  oppositionsFiled: number;
-  monthlyOppositions: { month: string; count: number }[];
+  newCases10mo: number;
+  monthlyCases: { month: string; count: number }[];
 }
 
 interface FirmsResponse {
@@ -48,7 +48,7 @@ export default function LawFirmsView() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <SectionHeading
         title="Law Firm Analytics"
-        description="Monthly trend of patent oppositions filed by law firms at the EPO in the last 10 months, plus caseload by side across every monitored forum. Data is updated as the pipeline refreshes."
+        description="Monthly trend of new cases handled by law firms in the last 10 months, plus caseload by side across district courts and the PTAB. Data refreshes on every sync run."
       />
 
       {/* aggregate trend */}
@@ -56,7 +56,7 @@ export default function LawFirmsView() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <TrendingUp className="h-4 w-4 text-primary" aria-hidden />
-            Oppositions filed per month — all firms
+            New cases per month — all firms
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -67,7 +67,7 @@ export default function LawFirmsView() {
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" tickLine={false} />
                 <YAxis tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" tickLine={false} axisLine={false} allowDecimals={false} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="count" name="Oppositions" fill="#059669" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="New cases" fill="#059669" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -112,7 +112,7 @@ export default function LawFirmsView() {
                     <TableHead className="text-center">Total cases</TableHead>
                     <TableHead className="text-center">Plaintiff side</TableHead>
                     <TableHead className="text-center">Defendant side</TableHead>
-                    <TableHead className="text-center">EPO oppositions</TableHead>
+                    <TableHead className="text-center">New (10 mo)</TableHead>
                     <TableHead className="text-right">10-month trend</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -127,7 +127,7 @@ export default function LawFirmsView() {
                       <TableCell className="text-center text-sm">{f.plaintiffCases}</TableCell>
                       <TableCell className="text-center text-sm">{f.defendantCases}</TableCell>
                       <TableCell className="text-center">
-                        <Badge variant="secondary">{f.oppositionsFiled}</Badge>
+                        <Badge variant="secondary">{f.newCases10mo}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <Dialog>
@@ -136,24 +136,24 @@ export default function LawFirmsView() {
                           </DialogTrigger>
                           <DialogContent className="sm:max-w-lg">
                             <DialogHeader>
-                              <DialogTitle>{f.name} — monthly oppositions</DialogTitle>
+                              <DialogTitle>{f.name} — monthly new cases</DialogTitle>
                             </DialogHeader>
                             <div className="h-56">
                               <ResponsiveContainer width="100%" height="100%">
                                 <BarChart
-                                  data={f.monthlyOppositions.map((m) => ({ ...m, label: fmtMonth(m.month) }))}
+                                  data={f.monthlyCases.map((m) => ({ ...m, label: fmtMonth(m.month) }))}
                                   margin={{ top: 4, right: 8, left: -20, bottom: 0 }}
                                 >
                                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                                   <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke="var(--muted-foreground)" tickLine={false} />
                                   <YAxis tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" tickLine={false} axisLine={false} allowDecimals={false} />
                                   <Tooltip contentStyle={tooltipStyle} />
-                                  <Bar dataKey="count" name="Oppositions" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                                  <Bar dataKey="count" name="New cases" fill="#0d9488" radius={[4, 4, 0, 0]} />
                                 </BarChart>
                               </ResponsiveContainer>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                              Oppositions filed by this firm at the EPO over the last 10 months (opponent-side representations).
+                              New cases linked to this firm over the last 10 months (plaintiff and defendant side).
                             </p>
                           </DialogContent>
                         </Dialog>

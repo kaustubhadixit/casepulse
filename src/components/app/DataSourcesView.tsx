@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Database, ExternalLink, KeyRound, RefreshCw, Radio, ShieldCheck, Globe2, Cpu } from "lucide-react";
+import { Database, ExternalLink, KeyRound, RefreshCw, ShieldCheck, Globe2 } from "lucide-react";
 import { useApi, SectionHeading, Spinner, ErrorState, timeAgo } from "./shared";
 import { useToast } from "@/hooks/use-toast";
 
@@ -23,7 +23,7 @@ interface SourceDef {
 
 interface SourcesResponse {
   data: SourceDef[];
-  cadence: { mode: string; changeCursor?: string; push?: string; trafficNudge?: string; keepAlive?: string; cron?: string; opportunistic?: string };
+  cadence: { mode: string; dataWindow?: string };
 }
 
 interface SyncLog {
@@ -43,8 +43,6 @@ const STATUS_STYLES: Record<string, string> = {
 const SOURCE_ICONS: Record<string, React.ElementType> = {
   courtlistener: Globe2,
   "uspto-ptab": ShieldCheck,
-  patentsview: Database,
-  synthetic: Cpu,
 };
 
 function statusBadge(status: string) {
@@ -58,23 +56,25 @@ export default function DataSourcesView() {
   const [running, setRunning] = useState(false);
   const { toast } = useToast();
 
-  // admin-triggered refresh (falls back to synthetic-only if not admin)
+  // admin-triggered refresh (others get a clear “admin required” toast)
   async function runNow() {
     setRunning(true);
     try {
       const res = await fetch("/api/sync", { method: "POST", headers: { "content-type": "application/json" } });
       const json = await res.json();
       if (res.ok) {
+        const total = (json.courtlistener?.ingested ?? 0) + (json.ptab?.ingested ?? 0);
+        const errors = [json.courtlistener?.error, json.ptab?.error].filter(Boolean);
         toast({
-          title: "Upstream check ran",
-          description: json.changes
-            ? `${json.changes} change(s) detected so far — engine ingesting.`
-            : "Cursor is up to date — no upstream changes since the last check.",
+          title: errors.length ? "Refresh finished with source errors" : "Refresh complete",
+          description: errors.length
+            ? `${total} new record(s) ingested. ${errors.join(" · ")}`
+            : `${total} new record(s) ingested (CourtListener + USPTO PTAB, filings from Jan 1, 2027 onward).`,
         });
         reload();
         logs.reload();
       } else {
-        toast({ title: "Refresh blocked", description: json.error ?? "Admin session or cron key required." });
+        toast({ title: "Refresh blocked", description: json.error ?? "Admin session required." });
       }
     } finally {
       setRunning(false);
@@ -99,12 +99,11 @@ export default function DataSourcesView() {
 
       <Card className="mb-6 border-primary/25 bg-primary/[0.05]">
         <CardContent className="flex flex-col gap-2 p-5 sm:flex-row sm:items-center sm:gap-4">
-          <Radio className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+          <Database className="h-5 w-5 shrink-0 text-primary" aria-hidden />
           <div className="text-sm">
-            <p className="font-semibold">Refresh mode — {data.cadence.mode}</p>
-            <p className="mt-0.5 text-muted-foreground">{data.cadence.changeCursor}</p>
-            <p className="mt-0.5 text-muted-foreground">{data.cadence.push}. {data.cadence.trafficNudge}.</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{data.cadence.keepAlive}</p>
+            <p className="font-semibold">Refresh mode — on click only</p>
+            <p className="mt-0.5 text-muted-foreground">{data.cadence.mode}</p>
+            {data.cadence.dataWindow ? <p className="mt-0.5 text-muted-foreground">{data.cadence.dataWindow}</p> : null}
           </div>
         </CardContent>
       </Card>
