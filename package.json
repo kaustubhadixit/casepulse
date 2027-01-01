@@ -13,7 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
     "db:seed": "mkdir -p db && DATABASE_URL=\"file:$PWD/db/custom.db\" bun prisma/seed.ts",
-    "vercel:build": "prisma generate && mkdir -p db && DATABASE_URL=\"file:$PWD/db/custom.db\" prisma db push && DATABASE_URL=\"file:$PWD/db/custom.db\" bun prisma/seed.ts && (DATABASE_URL=\"file:$PWD/db/custom.db\" bun scripts/backfill-cl.ts 3 || true) && next build"
+    "vercel:build": "prisma generate && mkdir -p db && DATABASE_URL=\"file:$PWD/db/custom.db\" prisma db push && DATABASE_URL=\"file:$PWD/db/custom.db\" bun prisma/seed.ts && next build"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

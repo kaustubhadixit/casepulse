@@ -46,3 +46,4 @@ prompt
 local-*
 .claude
 .z-ai-config
+scripts_tmp/

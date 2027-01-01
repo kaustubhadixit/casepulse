@@ -33,11 +33,11 @@ model Session {
 }
 
 // A litigation / opposition / review proceeding.
-// jurisdiction: DISTRICT_COURT | PTAB | UPC | EPO_OPPOSITION | ITC | SEP
+// jurisdiction: DISTRICT_COURT | PTAB
 model Case {
   id              String          @id @default(cuid())
   caseNumber      String          @unique
-  sourceId        String?         @unique // upstream docket id (CourtListener) — change-cursor identity
+  sourceId        String?         @unique // upstream docket/proceeding id (CourtListener / USPTO PTAB)
   title           String
   jurisdiction    String
   court           String
@@ -50,7 +50,7 @@ model Case {
   damagesAwarded  Float?
   filingDate      DateTime
   closedDate      DateTime?
-  source          String          @default("seed") // seed | sync | manual
+  source          String          @default("manual") // courtlistener | uspto-ptab | manual
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   parties         CaseParty[]
@@ -104,7 +104,7 @@ model Patent {
   grantDate  DateTime?
   status     String        @default("Active") // Active | Expired | Lapsed
   claimCount Int?
-  abstract   String?
+  abstract  String?
   cases      CasePatent[]
 
   @@index([techArea])
@@ -186,16 +186,8 @@ model WatchlistItem {
 model SyncLog {
   id              String   @id @default(cuid())
   ranAt           DateTime @default(now())
-  source          String // live-engine | backfill | demo | manual
+  source          String // manual sync | admin
   recordsIngested Int      @default(0)
   casesUpdated    Int      @default(0)
   notes           String?
-}
-
-// Key/value state for the live engine (change cursors, counters).
-// Kept in the DB so a restart resumes exactly where it left off.
-model SyncState {
-  key       String   @id
-  value     String
-  updatedAt DateTime @updatedAt
 }
