@@ -72,7 +72,7 @@ function CaseForm({
   value: FormState;
   onChange: (patch: Partial<FormState>) => void;
 }) {
-  const courtPlaceholder = value.jurisdiction === "PTAB" ? "Patent Trial and Appeal Board" : value.jurisdiction === "UPC" ? "UPC — Local Division Munich" : value.jurisdiction === "EPO_OPPOSITION" ? "EPO Opposition Division" : value.jurisdiction === "ITC" ? "U.S. International Trade Commission" : "D. Del.";
+  const courtPlaceholder = value.jurisdiction === "PTAB" ? "Patent Trial and Appeal Board" : "D. Del.";
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-1.5 sm:col-span-2">
@@ -284,12 +284,13 @@ export default function AdminView() {
       const res = await fetch("/api/sync", { method: "POST" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
+      const total = (json.courtlistener?.ingested ?? 0) + (json.ptab?.ingested ?? 0);
+      const errors = [json.courtlistener?.error, json.ptab?.error].filter(Boolean);
       toast({
-        title: "Upstream check dispatched",
-        description:
-          json.changes != null
-            ? `Engine: ${json.changes} change(s) detected so far · phase ${json.phase} · ${json.reqLastHour ?? 0}/40 requests this hour.`
-            : "The live engine is checking the change cursor now.",
+        title: errors.length ? "Refresh finished with source errors" : "Refresh complete",
+        description: errors.length
+          ? `${total} new record(s) ingested. ${errors.join(" · ")}`
+          : `${total} new record(s) ingested from CourtListener and USPTO PTAB (filings from Jan 1, 2027 onward).`,
       });
       await Promise.all([syncLogs.reload(), reload()]);
     } catch (err) {
@@ -443,16 +444,14 @@ export default function AdminView() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  The live engine polls upstream change cursors continuously — there is no fixed refresh schedule. When
-                  CourtListener / USPTO data changes, it is fetched within moments. Cadence is budget-aware around the
-                  token plan (5 req/min · 50/hour · 125/day): hot ≈ 1 request/min while changes flow, backing off to
-                  ≤ 15 min when idle, with traffic-driven nudges and SSE push to browsers. Admins can force an immediate
-                  upstream check (bypasses the budget by design), and external schedulers may ping{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 text-xs">GET /api/sync/pulse</code> as a keep-alive.
+                  Data updates happen only when you click Refresh — there is no scheduler, cron job or background
+                  polling. Each run fetches new patent-infringement dockets from CourtListener (US district courts) and
+                  trial proceedings from the USPTO PTAB API, covering filings dated January 1, 2027 onward. Already
+                  imported cases are skipped, so it is safe to refresh as often as you like.
                 </p>
                 <Button onClick={runSync} disabled={busy} className="w-full gap-1.5">
                   <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden />
-                  {busy ? "Running…" : "Run refresh now"}
+                  {busy ? "Running…" : "Refresh now"}
                 </Button>
               </CardContent>
             </Card>
