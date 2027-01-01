@@ -29,7 +29,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     const links = party.caseLinks;
     const asPlaintiff = links.filter((l) => PLAINTIFF_ROLES.includes(l.role)).length;
     const asDefendant = links.length - asPlaintiff;
-    const activeCases = links.filter((l) => ["Active", "Instituted", "Opposition Pending", "Appeal Pending"].includes(l.case.status)).length;
+    const activeCases = links.filter((l) => ["Active", "Instituted", "Appeal Pending"].includes(l.case.status)).length;
     const damages = links.reduce((sum, l) => sum + (l.case.damagesAwarded ?? 0), 0);
 
     // top opponents across this party's cases

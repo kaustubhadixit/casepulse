@@ -32,7 +32,7 @@ model Session {
   @@index([userId])
 }
 
-// A litigation / opposition / review proceeding.
+// A litigation / review proceeding.
 // jurisdiction: DISTRICT_COURT | PTAB
 model Case {
   id              String          @id @default(cuid())
@@ -104,7 +104,7 @@ model Patent {
   grantDate  DateTime?
   status     String        @default("Active") // Active | Expired | Lapsed
   claimCount Int?
-  abstract  String?
+  abstract   String?
   cases      CasePatent[]
 
   @@index([techArea])
@@ -162,7 +162,7 @@ model NewsItem {
   id          String   @id @default(cuid())
   title       String
   summary     String
-  category    String // LITIGATION | PTAB | UPC | OPPOSITION | SEP | ITC | MARKET
+  category    String // LITIGATION | PTAB | MARKET
   sourceName  String
   url         String?
   publishedAt DateTime @default(now())

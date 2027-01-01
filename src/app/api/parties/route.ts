@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
         .map((p) => {
           const asPlaintiff = p.caseLinks.filter((l) => PLAINTIFF_ROLES.includes(l.role)).length;
           const asDefendant = p.caseLinks.length - asPlaintiff;
-          const activeCases = p.caseLinks.filter((l) => ["Active", "Instituted", "Opposition Pending", "Appeal Pending"].includes(l.case.status)).length;
+          const activeCases = p.caseLinks.filter((l) => ["Active", "Instituted", "Appeal Pending"].includes(l.case.status)).length;
           const lastFiling = p.caseLinks.length ? Math.max(...p.caseLinks.map((l) => l.case.filingDate.getTime())) : null;
           const damages = p.caseLinks.reduce((sum, l) => sum + (l.case.damagesAwarded ?? 0), 0);
           return {

@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
             claimCount: pat.claimCount,
             grantDate: pat.grantDate?.toISOString() ?? null,
             assertedCount: asserted,
-            activeCases: pat.cases.filter((c) => ["Active", "Instituted", "Opposition Pending"].includes(c.case.status)).length,
+            activeCases: pat.cases.filter((c) => ["Active", "Instituted"].includes(c.case.status)).length,
             lastAsserted: lastAsserted ? new Date(lastAsserted).toISOString() : null,
           };
         })

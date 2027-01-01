@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       const [total, active, byJurisdiction, byStatus, courts, partiesCount, damagesAgg, newThisMonth, patentsAsserted, npeGroups, lastSync] =
         await Promise.all([
           db.case.count({ where }),
-          db.case.count({ where: { ...where, status: { in: ["Active", "Instituted", "Opposition Pending"] } } }),
+          db.case.count({ where: { ...where, status: { in: ["Active", "Instituted"] } } }),
           db.case.groupBy({ by: ["jurisdiction"], _count: true }),
           db.case.groupBy({ by: ["status"], where, _count: true, orderBy: { _count: { status: "desc" } } }),
           db.case.groupBy({ by: ["court"], where, _count: true }),
