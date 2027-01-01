@@ -19,46 +19,21 @@ export const JURISDICTIONS = {
     cause: "IPR / PGR / CBM Petition",
     color: "var(--chart-2)",
   },
-  UPC: {
-    label: "Unified Patent Court",
-    short: "UPC",
-    description:
-      "Litigation before the UPC's central and local divisions — plaintiffs, defendants, judges and remedies across Contracting Member States.",
-    cause: "Infringement Action (Art. 32 UPCA)",
-    color: "var(--chart-5)",
-  },
-  EPO_OPPOSITION: {
-    label: "Patent Oppositions",
-    short: "EPO Oppositions",
-    description:
-      "European patent oppositions before the EPO Opposition Division and Boards of Appeal — monthly trends by law firm, opponent and technology.",
-    cause: "Opposition under Art. 99 EPC",
-    color: "var(--chart-3)",
-  },
-  ITC: {
-    label: "ITC Investigations",
-    short: "ITC",
-    description:
-      "Section 337 investigations at the U.S. International Trade Commission — exclusion orders, consent orders and ALJ determinations.",
-    cause: "Section 337 Investigation",
-    color: "var(--chart-4)",
-  },
-  SEP: {
-    label: "SEP Litigation",
-    short: "SEP",
-    description:
-      "Standard-essential patent assertions and FRAND rate disputes across major standards and jurisdictions.",
-    cause: "SEP Infringement & FRAND Terms",
-    color: "var(--chart-6)",
-  },
 } as const;
 
 export type JurisdictionKey = keyof typeof JURISDICTIONS;
 
+/**
+ * Data window start. The pipeline only ingests filings dated on or after
+ * this date (CourtListener `filed_after`, PTAB client-side filter) — nothing
+ * older is fetched, stored or displayed.
+ */
+export const DATA_START_DATE = "2027-01-01";
+
 export const PARTY_TYPES = ["COMPANY", "NPE", "UNIVERSITY", "INDIVIDUAL"] as const;
 
-export const PLAINTIFF_ROLES = ["PLAINTIFF", "PETITIONER", "OPPONENT"];
-export const DEFENDANT_ROLES = ["DEFENDANT", "RESPONDENT", "PROPRIETOR"];
+export const PLAINTIFF_ROLES = ["PLAINTIFF", "PETITIONER"];
+export const DEFENDANT_ROLES = ["DEFENDANT", "RESPONDENT"];
 
 export const EVENT_KINDS: Record<string, string> = {
   FILING: "Filing",
@@ -85,9 +60,7 @@ export const STATUS_COLORS: Record<string, string> = {
   Instituted: "pp-status pp-status-caution",
   "Institution Denied": "pp-status pp-status-neutral",
   Settled: "pp-status pp-status-neutral",
-  "Settled (FRAND License)": "pp-status pp-status-neutral",
   "Terminated — Settled": "pp-status pp-status-neutral",
-  "Terminated — Consent Order": "pp-status pp-status-positive",
   Dismissed: "pp-status pp-status-neutral",
   "Judgment for Plaintiff": "pp-status pp-status-negative",
   "Judgment for Defendant": "pp-status pp-status-positive",
@@ -95,15 +68,7 @@ export const STATUS_COLORS: Record<string, string> = {
   "Appeal Pending": "pp-status pp-status-violet",
   "FWD Issued — All Claims Unpatentable": "pp-status pp-status-negative",
   "FWD Issued — Claims Patentable": "pp-status pp-status-positive",
-  "Opposition Pending": "pp-status pp-status-caution",
-  "Patent Maintained as Amended": "pp-status pp-status-caution",
-  "Patent Revoked": "pp-status pp-status-negative",
-  "Opposition Rejected": "pp-status pp-status-positive",
-  "First Instance Decision": "pp-status pp-status-violet",
   Withdrawn: "pp-status pp-status-neutral",
-  "ALJ Initial Determination": "pp-status pp-status-caution",
-  "Final Determination — Violation Found": "pp-status pp-status-negative",
-  "Final Determination — No Violation": "pp-status pp-status-positive",
 };
 
 /* Chart palette references the active theme's CSS variables. */

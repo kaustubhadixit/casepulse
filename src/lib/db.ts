@@ -32,5 +32,3 @@ export const db =
   })
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
-
-// live-engine: prisma client includes sourceId + SyncState (schema v2)
