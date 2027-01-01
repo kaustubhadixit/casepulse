@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Scale, User2, ChevronDown, Activity, ShieldCheck, Bookmark, LogOut, Menu, Github, Radar } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AuthProvider, useAuth } from "./auth-context";
 import { useHashRoute, navigate, type HashRoute } from "./router";
-import { Spinner, Ticker, useApi, useLiveChannel, type LiveEngineStatus } from "./shared";
+import { Spinner, Ticker, useApi } from "./shared";
 import { useToast } from "@/hooks/use-toast";
 import HomeView from "./HomeView";
 import CasesView from "./CasesView";
@@ -99,63 +99,16 @@ function ThemeSwitcher() {
   );
 }
 
-/* ------------------------- live engine badge ------------------------- */
-
-function LiveBadge() {
-  // status also arrives via the shared channel mounted in AppFrame; poll as fallback
-  const { data } = useApi<{ data: LiveEngineStatus }>("/api/live/status", 20_000);
-  const st = data?.data;
-  const phase = st?.phase ?? "boot";
-  const mode = st?.mode ?? "demo";
-
-  const cfg =
-    phase === "live"
-      ? { label: "LIVE", dot: "pp-live-dot pp-live-dot--hot", title: "Upstream data changed moments ago — streaming" }
-      : phase === "error"
-        ? { label: "RETRYING", dot: "pp-live-dot pp-live-dot--err", title: "Upstream temporarily unavailable — backing off" }
-        : phase === "demo"
-          ? { label: "DEMO", dot: "pp-live-dot pp-live-dot--demo", title: "No upstream API key — labeled sample data" }
-          : { label: "WATCHING", dot: "pp-live-dot", title: "Watching upstream for changes (change-cursor poll)" };
-
-  const tip = st
-    ? `${cfg.title}\nMode: ${mode}\nChanges detected: ${st.changes}\nLast check: ${st.lastTickAt ? new Date(st.lastTickAt).toLocaleTimeString() : "—"}\nNext check: ${st.nextTickAt ? new Date(st.nextTickAt).toLocaleTimeString() : "—"}`
-    : cfg.title;
-
-  return (
-    <button
-      onClick={() => navigate("/data-sources")}
-      title={tip}
-      aria-label={`Data pipeline: ${cfg.label}`}
-      className="flex h-6 items-center gap-1.5 rounded-[3px] border border-border bg-card px-2 transition-colors hover:bg-muted"
-    >
-      <span className={cfg.dot} aria-hidden />
-      <span className="font-mono text-[9px] font-bold tracking-[0.18em]">{cfg.label}</span>
-      {mode === "readonly" ? <span className="font-mono text-[8px] text-muted-foreground">RT</span> : null}
-    </button>
-  );
-}
-
 /* ------------------------- header ------------------------- */
 
 const NAV: { label: string; to: string; badge?: string; children?: { label: string; to: string }[] }[] = [
   { label: "Litigation", to: "/litigations" },
   { label: "PTAB", to: "/ptab" },
   {
-    label: "UPC",
-    to: "/upc",
-    children: [
-      { label: "UPC Cases", to: "/upc" },
-      { label: "UPC Analytics", to: "/upc/analytics" },
-    ],
-  },
-  { label: "Oppositions", to: "/oppositions" },
-  { label: "SEP", to: "/sep" },
-  { label: "ITC", to: "/itc", badge: "New" },
-  {
     label: "More",
     to: "/analytics",
     children: [
-      { label: "Global Analytics", to: "/analytics" },
+      { label: "Analytics", to: "/analytics" },
       { label: "Patents in Litigation", to: "/patents" },
       { label: "Companies", to: "/companies" },
       { label: "Law Firms", to: "/law-firms" },
@@ -293,7 +246,6 @@ function SiteHeader({ route }: { route: HashRoute | null }) {
           <HeaderNavLinks route={route} />
         </div>
         <div className="flex items-center gap-2">
-          <LiveBadge />
           <ThemeSwitcher />
           <UserMenu />
           <Sheet open={open} onOpenChange={setOpen}>
@@ -333,7 +285,7 @@ function SiteHeader({ route }: { route: HashRoute | null }) {
 /* ------------------------- live ticker strip ------------------------- */
 
 function LiveTicker() {
-  const { data } = useApi<{ data: { caseId: string; title: string; court: string; caseNumber: string; date: string; jurisdiction: string }[] }>("/api/feed?limit=14", 30_000);
+  const { data } = useApi<{ data: { caseId: string; title: string; court: string; caseNumber: string; date: string; jurisdiction: string }[] }>("/api/feed?limit=14");
   const items = (data?.data ?? []).map((f) => ({
     id: f.caseId,
     title: f.title,
@@ -377,11 +329,11 @@ function SiteFooter() {
               <span className="font-display text-lg font-semibold tracking-tight">PatentPulse</span>
             </div>
             <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted-foreground">
-              Litigation monitoring &amp; analytics across district courts, PTAB, UPC, EPO oppositions, ITC and SEP disputes.
+              Litigation monitoring &amp; analytics across US district courts and the PTAB.
             </p>
             <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Activity className="h-3.5 w-3.5 text-primary" aria-hidden />
-              Data streams in near real time — fetched as upstream dockets change (
+              Data from CourtListener &amp; USPTO — updated on demand from Jan 1, 2027 (
               <button onClick={() => navigate("/data-sources")} className="underline hover:text-foreground">
                 see how
               </button>
@@ -393,16 +345,12 @@ function SiteFooter() {
             <ul className="space-y-2">
               <FooterLink label="US Patent Litigations" to="/litigations" />
               <FooterLink label="PTAB Case Tracker" to="/ptab" />
-              <FooterLink label="Unified Patent Court" to="/upc" />
-              <FooterLink label="Patent Oppositions" to="/oppositions" />
-              <FooterLink label="ITC Investigations" to="/itc" />
-              <FooterLink label="SEP Litigation" to="/sep" />
             </ul>
           </div>
           <div>
             <p className="micro-label mb-3">Explore</p>
             <ul className="space-y-2">
-              <FooterLink label="Global Analytics" to="/analytics" />
+              <FooterLink label="Analytics" to="/analytics" />
               <FooterLink label="Patents in Litigation" to="/patents" />
               <FooterLink label="Companies" to="/companies" />
               <FooterLink label="Law Firms" to="/law-firms" />
@@ -427,7 +375,7 @@ function SiteFooter() {
           </p>
           <p className="flex items-center gap-1.5">
             <Github className="h-3.5 w-3.5" aria-hidden />
-            Records are labeled by origin: courtlistener / uspto-ptab / synthetic sample data.
+            Records are labeled by origin: courtlistener / uspto-ptab / manual.
           </p>
         </div>
       </div>
@@ -446,14 +394,6 @@ function renderRoute(route: HashRoute) {
       return <CasesView key="DISTRICT_COURT" jurisdiction="DISTRICT_COURT" initialQuery={route.query} />;
     case "ptab":
       return <CasesView key="PTAB" jurisdiction="PTAB" initialQuery={route.query} />;
-    case "upc":
-      return b === "analytics" ? <AnalyticsView key="upc-analytics" lockedJurisdiction="UPC" /> : <CasesView key="UPC" jurisdiction="UPC" initialQuery={route.query} />;
-    case "oppositions":
-      return <CasesView key="EPO_OPPOSITION" jurisdiction="EPO_OPPOSITION" initialQuery={route.query} />;
-    case "itc":
-      return <CasesView key="ITC" jurisdiction="ITC" initialQuery={route.query} />;
-    case "sep":
-      return <CasesView key="SEP" jurisdiction="SEP" initialQuery={route.query} />;
     case "case":
       return b ? <CaseDetailView caseId={b} /> : <CasesView jurisdiction="DISTRICT_COURT" />;
     case "analytics":
@@ -498,25 +438,6 @@ function renderRoute(route: HashRoute) {
 
 function AppFrame() {
   const route = useHashRoute();
-  const { toast } = useToast();
-
-  // ONE SSE channel for the whole app: new-case toasts + reactive refetch
-  const pending = useRef(0);
-  const flushAt = useRef(0);
-  useLiveChannel((e) => {
-    if (e.type !== "case:new" || typeof document === "undefined" || document.visibilityState !== "visible") return;
-    pending.current += 1;
-    const now = Date.now();
-    if (now < flushAt.current) return;
-    flushAt.current = now + 20_000;
-    const n = pending.current;
-    pending.current = 0;
-    const first = e.data?.title ?? "New filing";
-    toast({
-      title: `${n} new filing${n > 1 ? "s" : ""} detected`,
-      description: n === 1 ? `${first} — feed updated live.` : `Including “${first}” — feed updated live.`,
-    });
-  });
 
   useEffect(() => {
     window.scrollTo({ top: 0 });

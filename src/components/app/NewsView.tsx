@@ -15,21 +15,17 @@ interface NewsRow {
   publishedAt: string;
 }
 
-const CATEGORIES = ["All", "LITIGATION", "PTAB", "UPC", "OPPOSITION", "SEP", "ITC", "MARKET"];
+const CATEGORIES = ["All", "LITIGATION", "PTAB", "MARKET"];
 
 const CATEGORY_COLORS: Record<string, string> = {
   LITIGATION: "bg-primary/12 text-primary",
   PTAB: "text-[color-mix(in_oklch,var(--chart-2)_78%,var(--foreground))] bg-[color-mix(in_oklch,var(--chart-2)_12%,transparent)]",
-  UPC: "text-[color-mix(in_oklch,var(--chart-5)_78%,var(--foreground))] bg-[color-mix(in_oklch,var(--chart-5)_12%,transparent)]",
-  OPPOSITION: "text-[color-mix(in_oklch,var(--chart-3)_78%,var(--foreground))] bg-[color-mix(in_oklch,var(--chart-3)_12%,transparent)]",
-  SEP: "text-[color-mix(in_oklch,var(--chart-6)_78%,var(--foreground))] bg-[color-mix(in_oklch,var(--chart-6)_12%,transparent)]",
-  ITC: "bg-primary/12 text-primary",
   MARKET: "text-muted-foreground bg-muted",
 };
 
 export default function NewsView() {
   const [category, setCategory] = useState("All");
-  const { data, loading, error, reload } = useApi<{ data: NewsRow[] }>(`/api/news?limit=30${category !== "All" ? `&category=${category}` : ""}`, 60000);
+  const { data, loading, error, reload } = useApi<{ data: NewsRow[] }>(`/api/news?limit=30${category !== "All" ? `&category=${category}` : ""}`);
   const items = data?.data ?? [];
   const featured = useMemo(() => items[0], [items]);
   const rest = useMemo(() => items.slice(1), [items]);
