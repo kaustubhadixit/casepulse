@@ -7,9 +7,7 @@ import {
   ArrowUpRight,
   Radar,
   Gavel,
-  FileSearch,
   Landmark,
-  Globe2,
   Cpu,
   Pill,
   Leaf,
@@ -76,9 +74,8 @@ function Hero({ stats }: { stats: OverviewStats | null }) {
               <span className="text-primary">the moment it is filed.</span>
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-              PatentPulse tracks infringement suits, PTAB trials, EPO oppositions, UPC actions, ITC investigations and
-              SEP disputes — ingested directly from free public court feeds, independent of any commercial analytics
-              platform.
+              PatentPulse tracks US patent infringement suits and PTAB trial proceedings — ingested directly from
+              free public court feeds, independent of any commercial analytics platform.
             </p>
             <div className="mt-7 flex max-w-xl items-center gap-2">
               <div className="relative flex-1">
@@ -101,7 +98,7 @@ function Hero({ stats }: { stats: OverviewStats | null }) {
             </div>
             <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Database className="h-3.5 w-3.5 text-primary" aria-hidden />
-              Live dockets from CourtListener / RECAP —
+              Real dockets from CourtListener / RECAP + USPTO PTAB —
               <button className="font-medium text-primary hover:underline" onClick={() => navigate("/data-sources")}>
                 see exactly where data comes from
               </button>
@@ -111,7 +108,7 @@ function Hero({ stats }: { stats: OverviewStats | null }) {
           {/* stat band */}
           <div className="grid grid-cols-2 gap-x-8 gap-y-7 border-l border-border pl-8">
             <KpiCard label="Cases tracked" value={stats ? fmtNum(stats.totalCases) : "…"} hint={stats ? `${fmtNum(stats.newThisMonth)} new this month` : undefined} />
-            <KpiCard label="Active matters" value={stats ? fmtNum(stats.activeCases) : "…"} hint="across six forums" />
+            <KpiCard label="Active matters" value={stats ? fmtNum(stats.activeCases) : "…"} hint="district courts & PTAB" />
             <KpiCard label="Forums covered" value={stats ? fmtNum(stats.courtsCovered) : "…"} hint="courts & divisions" />
             <KpiCard label="Damages awarded" value={stats ? fmtMoney(stats.totalDamagesAwarded) : "…"} hint={stats ? `${fmtNum(stats.parties)} parties tracked` : undefined} />
           </div>
@@ -126,10 +123,6 @@ function Hero({ stats }: { stats: OverviewStats | null }) {
 const JURISDICTION_ICONS: Record<JurisdictionKey, React.ComponentType<{ className?: string }>> = {
   DISTRICT_COURT: Landmark,
   PTAB: Gavel,
-  UPC: Globe2,
-  EPO_OPPOSITION: FileSearch,
-  ITC: Radar,
-  SEP: Wifi,
 };
 
 function JurisdictionCards({ stats }: { stats: OverviewStats | null }) {
@@ -137,8 +130,8 @@ function JurisdictionCards({ stats }: { stats: OverviewStats | null }) {
   return (
     <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
       <SectionHeading
-        title="Patent litigation &amp; oppositions"
-        description="Every case type we monitor — filings, decisions and trends update automatically as the data pipeline refreshes."
+        title="Patent litigation coverage"
+        description="Every case type we monitor — filings, decisions and trends refresh whenever you run a sync."
       />
       <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
         {(Object.keys(JURISDICTIONS) as JurisdictionKey[]).map((key, i) => {
@@ -148,7 +141,7 @@ function JurisdictionCards({ stats }: { stats: OverviewStats | null }) {
           return (
             <button
               key={key}
-              onClick={() => navigate(`/${key === "EPO_OPPOSITION" ? "oppositions" : key === "DISTRICT_COURT" ? "litigations" : key.toLowerCase()}`)}
+              onClick={() => navigate(`/${key === "DISTRICT_COURT" ? "litigations" : key.toLowerCase()}`)}
               className="group relative bg-card p-6 text-left transition-colors hover:bg-muted/50"
             >
               <div className="flex items-start justify-between">
@@ -171,7 +164,7 @@ function JurisdictionCards({ stats }: { stats: OverviewStats | null }) {
   );
 }
 
-/* ------------------------- live feed ------------------------- */
+/* ------------------------- activity feed ------------------------- */
 
 function ActivityFeed() {
   const { data, loading, error } = useApi<{ data: (FeedItem & { source?: string })[] }>("/api/feed?limit=14", 20_000);
@@ -257,13 +250,13 @@ function ActivityFeed() {
 const FEATURES = [
   {
     n: "01",
-    title: "Live docket ingestion",
-    body: "New patent complaints are mirrored from PACER via the free CourtListener RECAP feed within minutes of filing — no commercial data vendor in the loop.",
+    title: "On-demand docket ingestion",
+    body: "New patent complaints are pulled from the free CourtListener RECAP feed (which mirrors PACER) whenever an admin clicks Refresh — no commercial data vendor in the loop.",
   },
   {
     n: "02",
-    title: "Cross-forum coverage",
-    body: "District courts, PTAB, UPC, EPO oppositions, ITC Section 337 and SEP/FRAND disputes unified in one searchable index with consistent party roles.",
+    title: "Two-forum coverage",
+    body: "US district courts and the PTAB unified in one searchable index with consistent party roles — plaintiff, defendant, petitioner, patent owner.",
   },
   {
     n: "03",
@@ -273,7 +266,7 @@ const FEATURES = [
   {
     n: "04",
     title: "Analytics you can audit",
-    body: "Every chart is computed from records you can open, each labeled by origin — live import or clearly-marked sample data. No black boxes.",
+    body: "Every chart is computed from records you can open, each labeled by origin — CourtListener, USPTO PTAB or manual entry. No black boxes.",
   },
 ];
 
@@ -315,7 +308,7 @@ function IntelligenceHub({ stats }: { stats: OverviewStats | null }) {
           <div>
             <SectionHeading
               title="Matters by forum"
-              description="Current split across the six monitored forums."
+              description="Current split across the monitored forums."
               action={
                 <Button variant="outline" size="sm" className="rounded-[3px]" onClick={() => navigate("/analytics")}>
                   Full analytics <ArrowUpRight className="ml-1 h-4 w-4" aria-hidden />
@@ -331,13 +324,6 @@ function IntelligenceHub({ stats }: { stats: OverviewStats | null }) {
                 <SourceBadge source="courtlistener" />
                 <p className="text-[13px] leading-relaxed text-muted-foreground">
                   Ingested from the CourtListener RECAP search API — real federal dockets, refreshed on every sync run.
-                </p>
-              </li>
-              <li className="flex items-start gap-3 border border-border bg-card p-4">
-                <SourceBadge source="seed" />
-                <p className="text-[13px] leading-relaxed text-muted-foreground">
-                  Synthetic historical baseline for forums without a free live feed yet (UPC, EPO, ITC…) — clearly labeled
-                  as sample data everywhere it appears.
                 </p>
               </li>
               <li className="flex items-start gap-3 border border-border bg-card p-4">
@@ -407,11 +393,11 @@ function TechCategories() {
 const FAQS = [
   {
     q: "Where does the data come from?",
-    a: "Live US district-court dockets are ingested from the CourtListener RECAP search API (Free Law Project), which mirrors PACER continuously. PTAB proceedings activate automatically once a free USPTO Open Data key is configured. Forums without a free public feed (UPC, EPO, ITC) run on a clearly-labeled synthetic baseline so the analytics stay complete.",
+    a: "US district-court patent dockets are ingested from the CourtListener RECAP search API (Free Law Project). PTAB trial proceedings come from the USPTO Open Data Portal (PTAB API). Both are free public feeds — no commercial data vendor involved.",
   },
   {
     q: "How often is the data updated?",
-    a: "The sync pipeline runs at least every 12 hours — opportunistically when the live feed is viewed, via the daily cron endpoint, or manually from the admin console. Every run is logged and auditable on the Data Sources page.",
+    a: "Only when an admin clicks Refresh — there is no automatic scheduler. Each run fetches new filings dated January 1, 2027 onward, skips anything already imported, and is logged on the Data Sources page.",
   },
   {
     q: "Can I track specific companies or cases?",
@@ -423,7 +409,7 @@ const FAQS = [
   },
   {
     q: "Is this an official product?",
-    a: "No. PatentPulse is an independent open-source study prototype inspired by public litigation-analytics platforms. Live records are real public court data; historical baseline records are synthetic and labeled as such.",
+    a: "No. PatentPulse is an independent open-source study prototype inspired by public litigation-analytics platforms. All records come from free public court APIs (CourtListener, USPTO) and are labeled by origin.",
   },
 ];
 
