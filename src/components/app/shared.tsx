@@ -6,128 +6,12 @@ import { Loader2 } from "lucide-react";
 import { JURISDICTIONS, STATUS_COLORS } from "@/lib/constants";
 import { navigate } from "./router";
 
-/* ------------------------- live channel (SSE) ------------------------- */
-
-export interface LiveEngineStatus {
-  running: boolean;
-  phase: "boot" | "live" | "quiet" | "backoff" | "error" | "demo";
-  mode: "live" | "demo" | "readonly";
-  lastTickAt: string | null;
-  lastChangeAt: string | null;
-  nextTickAt: string | null;
-  intervalMs: number;
-  ticks: number;
-  changes: number;
-  errors: number;
-  throttled?: number;
-  reqLastMinute?: number;
-  reqLastHour?: number;
-  reqToday?: number;
-  lastError: string | null;
-  overlayCount: number;
-  clients: number;
-  sources: Record<string, { ok: boolean; lastAt: string | null; note?: string }>;
-}
-
-/** Window event dispatched whenever the live engine pushed new data. */
-export const LIVE_INVALIDATE = "pp:live-invalidate";
-
-let invalidateTimer: ReturnType<typeof setTimeout> | null = null;
-function dispatchLiveInvalidate() {
-  if (invalidateTimer) return;
-  invalidateTimer = setTimeout(() => {
-    invalidateTimer = null;
-    window.dispatchEvent(new CustomEvent(LIVE_INVALIDATE));
-  }, 1_200);
-}
-
-export interface LiveCaseEvent {
-  caseNumber?: string;
-  title?: string;
-  court?: string;
-  jurisdiction?: string;
-  url?: string | null;
-}
-
-/**
- * Single SSE connection to the live engine. Mount once (AppShell).
- * - pushes engine status to subscribers via the returned state
- * - fires a debounced window event so every mounted useApi() refetches
- * - invokes onNewCase for toast notifications
- */
-export function useLiveChannel(onEvent?: (e: { type: string; data?: LiveCaseEvent }) => void) {
-  const [connected, setConnected] = useState(false);
-  const [status, setStatus] = useState<LiveEngineStatus | null>(null);
-  const handlerRef = useRef(onEvent);
-  useEffect(() => {
-    handlerRef.current = onEvent;
-  }, [onEvent]);
-
-  useEffect(() => {
-    let es: EventSource | null = null;
-    let closed = false;
-    let linked = false;
-    let retry: ReturnType<typeof setTimeout> | null = null;
-
-    const connect = () => {
-      if (closed) return;
-      es = new EventSource("/api/live/stream");
-      es.onopen = () => {
-        linked = true;
-        setConnected(true);
-      };
-      es.onmessage = (msg) => {
-        try {
-          const e = JSON.parse(msg.data) as { type: string; at: string; data?: unknown };
-          if (e.type === "hello" || e.type === "status") {
-            setStatus(e.data as LiveEngineStatus);
-          } else if (e.type === "case:new" || e.type === "case:update") {
-            setStatus((prev) => (prev ? { ...prev, phase: "live", lastChangeAt: e.at } : prev));
-            dispatchLiveInvalidate();
-            handlerRef.current?.({ type: e.type, data: e.data as LiveCaseEvent });
-          }
-        } catch {
-          /* malformed frame — ignore */
-        }
-      };
-      es.onerror = () => {
-        linked = false;
-        setConnected(false);
-        es?.close();
-        if (!closed) retry = setTimeout(connect, 5_000);
-      };
-    };
-    connect();
-
-    // SSE fallback: poll engine status while disconnected
-    const poll = setInterval(async () => {
-      if (linked) return;
-      try {
-        const res = await fetch("/api/live/status", { cache: "no-store" });
-        if (res.ok) setStatus((await res.json()).data as LiveEngineStatus);
-      } catch {
-        /* offline */
-      }
-    }, 15_000);
-
-    return () => {
-      closed = true;
-      if (retry) clearTimeout(retry);
-      if (poll) clearInterval(poll);
-      es?.close();
-    };
-  }, []);
-
-  return { connected, status };
-}
-
 /* ------------------------- data fetching hook ------------------------- */
 
 /**
- * Fetch JSON with polling support and stale-while-reload semantics:
+ * Fetch JSON with optional polling and stale-while-reload semantics:
  * previous data stays on screen while a new request is in flight, so
- * switching filters never flashes an empty skeleton. Also listens for the
- * live engine's push events and refetches (debounced) when new data lands.
+ * switching filters never flashes an empty skeleton.
  */
 export function useApi<T>(url: string | null, pollMs?: number) {
   const [data, setData] = useState<T | null>(null);
@@ -164,13 +48,6 @@ export function useApi<T>(url: string | null, pollMs?: number) {
     const t = setInterval(() => void load(), pollMs);
     return () => clearInterval(t);
   }, [pollMs, load]);
-
-  // live engine push → refetch whatever this hook is showing (debounced)
-  useEffect(() => {
-    const onLive = () => void load();
-    window.addEventListener(LIVE_INVALIDATE, onLive);
-    return () => window.removeEventListener(LIVE_INVALIDATE, onLive);
-  }, [load]);
 
   return { data, loading, error, reload: load };
 }
@@ -260,11 +137,9 @@ export function PartyTypeBadge({ type }: { type: string }) {
 export function SourceBadge({ source }: { source?: string }) {
   const live = source === "courtlistener" || source === "uspto-ptab";
   const map: Record<string, string> = {
-    courtlistener: "LIVE · RECAP",
-    "uspto-ptab": "LIVE · PTAB",
+    courtlistener: "RECAP",
+    "uspto-ptab": "PTAB",
     manual: "MANUAL",
-    seed: "SAMPLE",
-    synthetic: "SAMPLE",
   };
   return (
     <span
@@ -273,7 +148,7 @@ export function SourceBadge({ source }: { source?: string }) {
           ? "border-[color-mix(in_oklch,var(--chart-1)_40%,transparent)] text-[color-mix(in_oklch,var(--chart-1)_80%,var(--foreground))] bg-[color-mix(in_oklch,var(--chart-1)_9%,transparent)]"
           : "border-border text-muted-foreground bg-transparent"
       }`}
-      title={live ? "Ingested from a live public court feed" : "Generated sample data (clearly labeled)"}
+      title={live ? "Ingested from the corresponding free public API" : "Entered manually in the admin panel"}
     >
       {live ? <span className="pp-pulse inline-block h-1 w-1 rounded-full bg-current" aria-hidden /> : null}
       {map[source ?? ""] ?? (source ?? "unknown").toUpperCase()}
@@ -549,15 +424,5 @@ export const COMMON_STATUSES = [
   "FWD Issued — All Claims Unpatentable",
   "FWD Issued — Claims Patentable",
   "Terminated — Settled",
-  "Opposition Pending",
-  "Patent Maintained as Amended",
-  "Patent Revoked",
-  "Opposition Rejected",
-  "First Instance Decision",
   "Withdrawn",
-  "ALJ Initial Determination",
-  "Final Determination — Violation Found",
-  "Final Determination — No Violation",
-  "Terminated — Consent Order",
-  "Settled (FRAND License)",
 ];

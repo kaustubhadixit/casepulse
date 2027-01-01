@@ -307,29 +307,8 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Live engine badge dot                                               */
+/* Pulse dot (source badges, ticker)                                   */
 /* ------------------------------------------------------------------ */
-
-.pp-live-dot {
-  width: 0.4375rem;
-  height: 0.4375rem;
-  border-radius: 9999px;
-  background: hsl(var(--muted-foreground) / 0.55);
-  animation: pp-pulse 2.6s ease-in-out infinite;
-}
-.pp-live-dot--hot {
-  background: hsl(142 72% 40%);
-  animation-duration: 1.1s;
-  box-shadow: 0 0 0 3px hsl(142 72% 40% / 0.18);
-}
-.pp-live-dot--err {
-  background: hsl(8 74% 52%);
-  animation-duration: 0.9s;
-}
-.pp-live-dot--demo {
-  background: hsl(38 92% 50%);
-  animation-duration: 2s;
-}
 
 /* ------------------------------------------------------------------ */
 /* Status semantics (theme-aware, square badges)                       */
