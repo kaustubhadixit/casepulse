@@ -7,7 +7,9 @@ import {
   ArrowUpRight,
   Radar,
   Gavel,
+  FileSearch,
   Landmark,
+  Globe2,
   Cpu,
   Pill,
   Leaf,
@@ -164,7 +166,7 @@ function JurisdictionCards({ stats }: { stats: OverviewStats | null }) {
   );
 }
 
-/* ------------------------- activity feed ------------------------- */
+/* ------------------------- live feed ------------------------- */
 
 function ActivityFeed() {
   const { data, loading, error } = useApi<{ data: (FeedItem & { source?: string })[] }>("/api/feed?limit=14", 20_000);

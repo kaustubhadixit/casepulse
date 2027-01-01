@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Scale, User2, ChevronDown, Activity, ShieldCheck, Bookmark, LogOut, Menu, Github, Radar } from "lucide-react";
 import { Button } from "@/components/ui/button";
