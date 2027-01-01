@@ -122,7 +122,7 @@ export default function Home() {
         <div>
           <h1>IP Litigation Analytics</h1>
           <p className="sub">
-            US patent litigation — CourtListener dockets + USPTO PTAB trials · filings since {" "}
+            US patent litigation — CourtListener dockets + USPTO PTAB trials · filings since{" "}
             {DATA_START}
           </p>
         </div>
