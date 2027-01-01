@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requestTick, getOverlay } from "@/lib/live";
 import { toSummary } from "@/lib/caseService";
 import { cached } from "@/lib/cache";
 import { limitOr429, parseQuery, jsonOk, jsonErr } from "@/lib/api-guard";
@@ -13,10 +12,8 @@ const querySchema = z.object({
 });
 
 /**
- * Live IP activity feed: blends fresh filings, recent docket events, news
- * and (on read-only deployments) the in-memory live overlay streamed by the
- * continuous engine. Cached 20s; the engine nudges a fresh upstream check
- * (non-blocking) and pushes case:new events over SSE.
+ * IP activity feed: fresh filings and recent docket events from the local
+ * database (CourtListener + USPTO PTAB data ingested on click). Cached 20s.
  */
 export async function GET(request: NextRequest) {
   const limited = limitOr429(request, "feed");
@@ -24,8 +21,6 @@ export async function GET(request: NextRequest) {
 
   const q = parseQuery(request, querySchema);
   if (!q) return jsonErr("Invalid limit");
-
-  requestTick();
 
   const limit = q.limit;
   try {
@@ -90,30 +85,6 @@ export async function GET(request: NextRequest) {
         });
       }
       out.sort((a, b) => b.date.localeCompare(a.date));
-
-      // read-only deployments: merge the engine's in-memory live overlay
-      // (upstream changes fetched on change, held per instance)
-      const overlay = getOverlay();
-      if (overlay.length) {
-        const existingNumbers = new Set(out.map((o) => o.caseNumber));
-        for (const ov of overlay) {
-          if (existingNumbers.has(ov.caseNumber)) continue;
-          existingNumbers.add(ov.caseNumber);
-          out.push({
-            type: "FILING",
-            date: ov.dateModified,
-            title: ov.title,
-            caseId: ov.id,
-            caseNumber: ov.caseNumber,
-            jurisdiction: ov.jurisdiction,
-            court: ov.court,
-            status: ov.status,
-            cause: ov.cause,
-            detail: `New filing — ${ov.court} (live overlay)`,
-          });
-        }
-        out.sort((a, b) => b.date.localeCompare(a.date));
-      }
 
       return out.slice(0, limit);
     });

@@ -7,7 +7,7 @@ export async function GET() {
   return NextResponse.json({
     name: "PatentPulse API",
     version: "1.0.0",
-    description: "IP litigation monitoring & analytics — functional study clone with fully synthetic data.",
+    description: "US patent litigation monitoring & analytics — data from CourtListener + USPTO PTAB, refreshed on click.",
     endpoints: {
       auth: ["POST /api/auth/register", "POST /api/auth/login", "POST /api/auth/logout", "GET /api/auth/me"],
       cases: [
@@ -24,8 +24,8 @@ export async function GET() {
       feed: ["GET /api/feed?limit"],
       news: ["GET /api/news?category&limit"],
       watchlist: ["GET /api/watchlist", "POST /api/watchlist", "DELETE /api/watchlist?caseId="],
-      live: ["GET /api/live/stream (SSE — case:new / case:update / status)", "GET /api/live/status"],
-      sync: ["GET /api/sync (status + logs)", "POST /api/sync (admin — immediate check)", "GET /api/sync/pulse (keep-alive tick)"],
+      sync: ["GET /api/sync (sync log)", "POST /api/sync (admin — fetch CourtListener + USPTO PTAB once, filings from 2027-01-01 onward)"],
+      sources: ["GET /api/sources (registry + health)"],
       health: ["GET /api/health"],
     },
   });

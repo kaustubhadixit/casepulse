@@ -8,7 +8,7 @@ import { limitOr429, parseQuery, jsonOk, jsonErr } from "@/lib/api-guard";
 export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
-  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB", "UPC", "EPO_OPPOSITION", "ITC", "SEP"]).optional(),
+  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB"]).optional(),
   months: z.coerce.number().int().min(6).max(48).default(24),
 });
 

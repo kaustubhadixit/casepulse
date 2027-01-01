@@ -2,14 +2,13 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { PLAINTIFF_ROLES } from "@/lib/constants";
-import { requestTick } from "@/lib/live";
 import { cached } from "@/lib/cache";
 import { limitOr429, parseQuery, jsonOk, jsonErr } from "@/lib/api-guard";
 
 export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
-  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB", "UPC", "EPO_OPPOSITION", "ITC", "SEP"]).optional(),
+  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB"]).optional(),
 });
 
 /** Dashboard overview KPIs (optionally scoped to one jurisdiction). Cached 45s. */
@@ -19,8 +18,6 @@ export async function GET(request: NextRequest) {
 
   const q = parseQuery(request, querySchema);
   if (!q) return jsonErr("Invalid query parameters");
-
-  requestTick(); // traffic-driven nudge — engine checks upstream on change
 
   const jurisdiction = q.jurisdiction;
   try {

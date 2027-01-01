@@ -7,7 +7,7 @@ import { limitOr429, parseQuery, jsonOk, jsonErr } from "@/lib/api-guard";
 export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
-  category: z.enum(["LITIGATION", "PTAB", "UPC", "OPPOSITION", "SEP", "ITC", "MARKET"]).optional(),
+  category: z.enum(["LITIGATION", "PTAB", "MARKET"]).optional(),
   limit: z.coerce.number().int().min(5).max(50).default(20),
 });
 

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const querySchema = z.object({ q: z.string().trim().max(120).optional() });
 
-/** Law-firm analytics: caseload by side + monthly EPO opposition filings (last 10 months). Cached 60s. */
+/** Law-firm analytics: caseload by side + monthly new cases handled (last 10 months). Cached 60s. */
 export async function GET(request: NextRequest) {
   const limited = limitOr429(request, "law-firms");
   if (limited) return limited;
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
         include: { caseLinks: { include: { case: { select: { jurisdiction: true, filingDate: true } } } } },
       });
 
-    // last 10 months (YYYY-MM) for the opposition trend
+    // last 10 months (YYYY-MM) for the new-cases trend
     const months: string[] = [];
     const now = new Date();
     for (let i = 9; i >= 0; i--) {
@@ -36,10 +36,9 @@ export async function GET(request: NextRequest) {
       .map((f) => {
         const plaintiffCases = f.caseLinks.filter((l) => l.side === "PLAINTIFF").length;
         const defendantCases = f.caseLinks.filter((l) => l.side === "DEFENDANT").length;
-        const oppositions = f.caseLinks.filter((l) => l.side === "PLAINTIFF" && l.case.jurisdiction === "EPO_OPPOSITION");
         const monthly = months.map((m) => ({
           month: m,
-          count: oppositions.filter((o) => monthKey(o.case.filingDate) === m).length,
+          count: f.caseLinks.filter((l) => monthKey(l.case.filingDate) === m).length,
         }));
         return {
           id: f.id,
@@ -50,15 +49,15 @@ export async function GET(request: NextRequest) {
           totalCases: f.caseLinks.length,
           plaintiffCases,
           defendantCases,
-          oppositionsFiled: oppositions.length,
-          monthlyOppositions: monthly,
+          newCases10mo: monthly.reduce((s, m) => s + m.count, 0),
+          monthlyCases: monthly,
         };
       })
       .sort((a, b) => b.totalCases - a.totalCases || a.name.localeCompare(b.name));
 
     const aggregateMonthly = months.map((m) => ({
       month: m,
-      count: data.reduce((sum, f) => sum + (f.monthlyOppositions.find((x) => x.month === m)?.count ?? 0), 0),
+      count: data.reduce((sum, f) => sum + (f.monthlyCases.find((x) => x.month === m)?.count ?? 0), 0),
     }));
 
       return { data, months, aggregateMonthly };

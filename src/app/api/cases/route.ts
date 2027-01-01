@@ -3,7 +3,6 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { listCases, caseFacets, toSummary } from "@/lib/caseService";
-import { requestTick, getOverlay } from "@/lib/live";
 import { cached } from "@/lib/cache";
 import { limitOr429, parseQuery, jsonOk, jsonErr, guardWrite } from "@/lib/api-guard";
 
@@ -17,7 +16,7 @@ const slugify = (s: string) =>
 
 const querySchema = z.object({
   q: z.string().trim().max(120).optional(),
-  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB", "UPC", "EPO_OPPOSITION", "ITC", "SEP"]).optional(),
+  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB"]).optional(),
   court: z.string().trim().max(120).optional(),
   status: z.string().trim().max(80).optional(),
   tech: z.string().trim().max(80).optional(),
@@ -36,34 +35,10 @@ export async function GET(request: NextRequest) {
     const q = parseQuery(request, querySchema);
     if (!q) return jsonErr("Invalid query parameters");
 
-    requestTick(); // traffic nudge for the continuous engine
-
     const [result, facets] = await Promise.all([
       listCases(q),
       cached(`api:facets:${q.jurisdiction ?? "all"}`, 120_000, () => caseFacets(q.jurisdiction)),
     ]);
-
-    // read-only deployments: merge the live overlay (newest first, filtered)
-    const overlay = getOverlay().filter((ov) => {
-      if (q.jurisdiction && ov.jurisdiction !== q.jurisdiction) return false;
-      if (q.court && !ov.court.toLowerCase().includes(q.court.toLowerCase())) return false;
-      if (q.status && ov.status !== q.status) return false;
-      if (q.q) {
-        const needle = q.q.toLowerCase();
-        const hay = `${ov.title} ${ov.caseNumber} ${ov.plaintiffs.join(" ")} ${ov.defendants.join(" ")}`.toLowerCase();
-        if (!hay.includes(needle)) return false;
-      }
-      return true;
-    });
-    if (overlay.length) {
-      const dbNumbers = new Set(result.data.map((c) => c.caseNumber));
-      const fresh = overlay.filter((ov) => !dbNumbers.has(ov.caseNumber));
-      if (fresh.length) {
-        result.data = [...fresh, ...result.data].slice(0, result.pagination.pageSize);
-        result.pagination.total += fresh.length;
-        result.pagination.totalPages = Math.max(1, Math.ceil(result.pagination.total / result.pagination.pageSize));
-      }
-    }
 
     return NextResponse.json(
       { ...result, facets },
@@ -78,7 +53,7 @@ export async function GET(request: NextRequest) {
 const createSchema = z.object({
   title: z.string().min(3).max(300),
   caseNumber: z.string().max(60).optional(),
-  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB", "UPC", "EPO_OPPOSITION", "ITC", "SEP"]),
+  jurisdiction: z.enum(["DISTRICT_COURT", "PTAB"]),
   court: z.string().min(2).max(120),
   courtDetail: z.string().max(120).optional().nullable(),
   judge: z.string().max(120).optional().nullable(),
@@ -143,13 +118,7 @@ export async function POST(request: NextRequest) {
       caseNumber =
         d.jurisdiction === "PTAB"
           ? `IPR${filingDate.getUTCFullYear()}-${String(Math.floor(Math.random() * 90000) + 10000)}`
-          : d.jurisdiction === "UPC"
-            ? `UPC_CFI_${Math.floor(Math.random() * 399) + 100}/${filingDate.getUTCFullYear()}`
-            : d.jurisdiction === "ITC"
-              ? `337-TA-${Math.floor(Math.random() * 130) + 1350}`
-              : d.jurisdiction === "EPO_OPPOSITION"
-                ? `OPP-${Math.floor(Math.random() * 87000000) + 12000000}`
-                : `1:${String(yy).padStart(2, "0")}-cv-${String(Math.floor(Math.random() * 98900) + 100).padStart(5, "0")}`;
+          : `1:${String(yy).padStart(2, "0")}-cv-${String(Math.floor(Math.random() * 98900) + 100).padStart(5, "0")}`;
       let suffix = 1;
       let candidate = caseNumber;
       while (await db.case.findUnique({ where: { caseNumber: candidate } })) {
@@ -160,10 +129,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A case with this docket number already exists" }, { status: 409 });
     }
 
-    const plaintiffRole =
-      d.jurisdiction === "PTAB" ? "PETITIONER" : d.jurisdiction === "EPO_OPPOSITION" ? "OPPONENT" : "PLAINTIFF";
-    const defendantRole =
-      d.jurisdiction === "PTAB" ? "RESPONDENT" : d.jurisdiction === "EPO_OPPOSITION" ? "PROPRIETOR" : "DEFENDANT";
+    const plaintiffRole = d.jurisdiction === "PTAB" ? "PETITIONER" : "PLAINTIFF";
+    const defendantRole = d.jurisdiction === "PTAB" ? "RESPONDENT" : "DEFENDANT";
 
     const c = await db.case.create({
       data: {

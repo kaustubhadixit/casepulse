@@ -22,15 +22,11 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "PatentPulse — IP Litigation Monitoring & Analytics",
   description:
-    "Track patent litigation, PTAB trials, EPO oppositions, UPC disputes, ITC investigations and SEP actions. Monitor companies, patents and trends with live dashboards built on free public court data.",
+    "Track US patent litigation and PTAB trials. Monitor companies, patents and trends with dashboards built on free public court data (CourtListener + USPTO).",
   keywords: [
     "patent litigation",
     "litigation analytics",
     "PTAB",
-    "UPC",
-    "EPO oppositions",
-    "ITC 337",
-    "SEP FRAND",
     "IP intelligence",
     "CourtListener",
   ],
