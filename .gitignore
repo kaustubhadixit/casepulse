@@ -1,49 +1,26 @@
 # dependencies
-node_modules
-/.pnp
-.pnp.*
+node_modules/
 
 # next.js
-/.next/
-/out/
-next-env.d.ts
+.next/
+out/
 
-# production
-/build
-
-# database (regenerate with: bun run db:push && bun run db:seed)
-db/*.db
-db/*.db-journal
-
-# env files (commit .env.example, never real secrets)
+# env — commit .env.example only, never real keys
 .env
 .env.local
 .env.*.local
 
 # misc
-.DS_Store
-*.pem
 *.log
-dev.log
-server.log
-
-# typescript
-*.tsbuildinfo
-
-# vercel
+.DS_Store
 .vercel
+
+# lockfile intentionally not committed — keep the repo minimal
+bun.lock
+package-lock.json
 
 # sandbox tooling (not part of the app)
 /skills/
-/examples/
-/tests/
-/mini-services/
-.zscripts/
-Caddyfile
-download/
-upload/
-prompt
-local-*
-.claude
-.z-ai-config
-scripts_tmp/
+/upload/
+/download/
+/scripts/
