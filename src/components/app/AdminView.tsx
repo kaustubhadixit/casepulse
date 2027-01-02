@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, RefreshCw, ShieldCheck, Database, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, RefreshCw, ShieldCheck, Database, Search, Mail, Globe, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,7 @@ import {
   CaseLink,
   StatusBadge,
   JurisdictionBadge,
+  PartyTypeBadge,
   Spinner,
   ErrorState,
   EmptyState,
@@ -35,6 +36,35 @@ import type { CaseSummaryRow } from "./CasesView";
 interface CasesResponse {
   data: CaseSummaryRow[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
+}
+
+interface LitigantRow {
+  id: string;
+  slug: string;
+  name: string;
+  type: string;
+  hqCountry: string | null;
+  hqCity: string | null;
+  description: string | null;
+  totalCases: number;
+  asPlaintiff: number;
+  asDefendant: number;
+  activeCases: number;
+  lastFiling: string | null;
+}
+
+interface LitigantsResponse {
+  data: LitigantRow[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+}
+
+interface EmailLookup {
+  party: { slug: string; name: string; type: string; hqCountry: string | null; hqCity: string | null; totalCases: number; asPlaintiff: number; asDefendant: number };
+  domain: string | null;
+  domainSource: "manual" | "wikidata" | null;
+  provider: "hunter" | "patterns" | "none";
+  emails: { email: string; firstName: string | null; lastName: string | null; position: string | null; type: "personal" | "generic" | "pattern"; confidence: number | null; verified: boolean }[];
+  note: string | null;
 }
 
 interface SyncLogRow {
@@ -181,6 +211,17 @@ export default function AdminView() {
   const [deleteTarget, setDeleteTarget] = useState<CaseSummaryRow | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /* litigants tab — table state */
+  const [lq, setLq] = useState("");
+  const [ltype, setLtype] = useState("");
+  const [lpage, setLpage] = useState(1);
+  /* litigants tab — on-demand email lookup state */
+  const [emailTarget, setEmailTarget] = useState<LitigantRow | null>(null);
+  const [emailResult, setEmailResult] = useState<EmailLookup | null>(null);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [manualDomain, setManualDomain] = useState("");
+
   const params = useMemo(() => {
     const sp = new URLSearchParams({ page: String(page), pageSize: "12", sort: "updated" });
     if (q.trim()) sp.set("q", q.trim());
@@ -189,6 +230,14 @@ export default function AdminView() {
 
   const { data, loading, error, reload } = useApi<CasesResponse>(isAdmin ? `/api/cases?${params}` : null);
   const syncLogs = useApi<{ data: SyncLogRow[] }>(isAdmin ? "/api/sync" : null);
+
+  const litigantParams = useMemo(() => {
+    const sp = new URLSearchParams({ page: String(lpage), pageSize: "20", sort: "cases" });
+    if (lq.trim()) sp.set("q", lq.trim());
+    if (ltype) sp.set("type", ltype);
+    return sp.toString();
+  }, [lpage, lq, ltype]);
+  const litigants = useApi<LitigantsResponse>(isAdmin ? `/api/admin/litigants?${litigantParams}` : null);
 
   const openCreate = () => {
     setEditingId(null);
@@ -300,6 +349,36 @@ export default function AdminView() {
     }
   };
 
+  /* -------- on-demand email lookup (admin litigants tab) -------- */
+  const findEmails = async (party: LitigantRow, domainOverride?: string) => {
+    setEmailTarget(party);
+    setEmailResult(null);
+    setEmailError(null);
+    setEmailBusy(true);
+    try {
+      const sp = new URLSearchParams();
+      const d = (domainOverride ?? manualDomain).trim().toLowerCase();
+      if (d) sp.set("domain", d);
+      const res = await fetch(`/api/admin/litigants/${party.slug}/emails${sp.toString() ? `?${sp}` : ""}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Lookup failed");
+      setEmailResult(json.data as EmailLookup);
+    } catch (err) {
+      setEmailError(err instanceof Error ? err.message : "Lookup failed");
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const copyText = async (label: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Copied", description: label });
+    } catch {
+      toast({ title: "Copy failed", description: "Clipboard unavailable in this browser.", variant: "destructive" });
+    }
+  };
+
   if (authLoading) return <Spinner />;
   if (!isAdmin) {
     return (
@@ -335,6 +414,7 @@ export default function AdminView() {
       <Tabs defaultValue="cases">
         <TabsList className="mb-4">
           <TabsTrigger value="cases">Case Management</TabsTrigger>
+          <TabsTrigger value="litigants">Litigants</TabsTrigger>
           <TabsTrigger value="sync">Data Sync</TabsTrigger>
         </TabsList>
 
@@ -427,6 +507,127 @@ export default function AdminView() {
                     Previous
                   </Button>
                   <Button variant="outline" size="sm" disabled={page >= data.pagination.totalPages} onClick={() => setPage((p) => p + 1)}>
+                    Next
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </TabsContent>
+
+        {/* ------------------------- litigants tab (admin only) ------------------------- */}
+        <TabsContent value="litigants">
+          <Card className="mb-5">
+            <CardContent className="flex flex-wrap items-center gap-3 p-4">
+              <div className="relative min-w-[220px] flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  type="search"
+                  placeholder="Search litigants…"
+                  className="pl-9"
+                  value={lq}
+                  onChange={(e) => {
+                    setLq(e.target.value);
+                    setLpage(1);
+                  }}
+                />
+              </div>
+              <Select value={ltype || "ALL"} onValueChange={(v) => { setLtype(v === "ALL" ? "" : v); setLpage(1); }}>
+                <SelectTrigger className="w-[160px]" aria-label="Filter by litigant type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All types</SelectItem>
+                  <SelectItem value="COMPANY">Companies</SelectItem>
+                  <SelectItem value="NPE">NPEs</SelectItem>
+                  <SelectItem value="UNIVERSITY">Universities</SelectItem>
+                  <SelectItem value="INDIVIDUAL">Individuals</SelectItem>
+                </SelectContent>
+              </Select>
+            </CardContent>
+          </Card>
+
+          {litigants.loading && !litigants.data ? (
+            <Spinner label="Loading litigants…" />
+          ) : litigants.error ? (
+            <ErrorState message={litigants.error} onRetry={litigants.reload} />
+          ) : !litigants.data || litigants.data.data.length === 0 ? (
+            <EmptyState
+              title="No litigants yet"
+              description="Companies appear here once they are involved in an ingested or manually created case. Run a refresh on the Data Sync tab first."
+            />
+          ) : (
+            <>
+              <Card>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto scroll-thin">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="min-w-[240px]">Litigant</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>HQ</TableHead>
+                          <TableHead>Involvement</TableHead>
+                          <TableHead className="text-center">Cases</TableHead>
+                          <TableHead>Last filing</TableHead>
+                          <TableHead className="text-right">Contact lookup</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {litigants.data.data.map((p) => (
+                          <TableRow key={p.id}>
+                            <TableCell>
+                              <button onClick={() => navigate(`/company/${p.slug}`)} className="text-left text-sm font-medium text-primary hover:underline">
+                                {p.name}
+                              </button>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {p.activeCases} active
+                                {p.description ? ` · ${p.description.slice(0, 60)}${p.description.length > 60 ? "…" : ""}` : ""}
+                              </p>
+                            </TableCell>
+                            <TableCell>
+                              <PartyTypeBadge type={p.type} />
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {p.hqCity || p.hqCountry || "—"}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-3 text-xs">
+                                <span className="tnum font-mono" title="As plaintiff / petitioner">
+                                  P {p.asPlaintiff}
+                                </span>
+                                <span className="tnum font-mono" title="As defendant / respondent">
+                                  D {p.asDefendant}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center text-sm font-semibold">{p.totalCases}</TableCell>
+                            <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmtDate(p.lastFiling)}</TableCell>
+                            <TableCell>
+                              <div className="flex justify-end">
+                                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setManualDomain(""); findEmails(p, ""); }}>
+                                  <Mail className="h-3.5 w-3.5" aria-hidden />
+                                  Find emails
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+              <div className="mt-4 flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  Page {litigants.data.pagination.page} of {litigants.data.pagination.totalPages} ·{" "}
+                  {litigants.data.pagination.total.toLocaleString()} litigant{litigants.data.pagination.total === 1 ? "" : "s"}
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" disabled={lpage <= 1} onClick={() => setLpage((p) => Math.max(1, p - 1))}>
+                    Previous
+                  </Button>
+                  <Button variant="outline" size="sm" disabled={lpage >= litigants.data.pagination.totalPages} onClick={() => setLpage((p) => p + 1)}>
                     Next
                   </Button>
                 </div>
@@ -538,6 +739,157 @@ export default function AdminView() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* on-demand email lookup dialog (admin litigants tab) */}
+      <Dialog
+        open={!!emailTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEmailTarget(null);
+            setEmailResult(null);
+            setEmailError(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-4 w-4 text-primary" aria-hidden />
+              Contact lookup — {emailTarget?.name}
+            </DialogTitle>
+            <DialogDescription>
+              Runs on demand only. The official domain is resolved from Wikidata; with a HUNTER_API_KEY configured this
+              also returns named personnel (e.g. General Counsel), otherwise common corporate address patterns.
+            </DialogDescription>
+          </DialogHeader>
+
+          {emailBusy ? (
+            <Spinner label="Searching public sources…" />
+          ) : emailError ? (
+            <div className="space-y-3">
+              <p className="text-sm text-destructive" role="alert">
+                {emailError}
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Domain, e.g. acme.com"
+                  value={manualDomain}
+                  onChange={(e) => setManualDomain(e.target.value)}
+                  aria-label="Manual domain"
+                />
+                <Button variant="outline" className="gap-1.5" onClick={() => emailTarget && findEmails(emailTarget)} disabled={!manualDomain.trim()}>
+                  <Globe className="h-4 w-4" aria-hidden /> Search
+                </Button>
+              </div>
+            </div>
+          ) : emailResult ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Globe className="h-4 w-4 text-muted-foreground" aria-hidden />
+                {emailResult.domain ? (
+                  <>
+                    <code className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{emailResult.domain}</code>
+                    <Badge variant="outline">
+                      {emailResult.domainSource === "manual" ? "manual domain" : "official website via Wikidata"}
+                    </Badge>
+                    <Badge variant="outline">{emailResult.provider === "hunter" ? "Hunter.io" : "address patterns"}</Badge>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">No domain resolved</span>
+                )}
+              </div>
+
+              {emailResult.note ? (
+                <p className="rounded-md border border-dashed bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+                  {emailResult.note}
+                </p>
+              ) : null}
+
+              {emailResult.emails.length > 0 ? (
+                <div className="overflow-hidden rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Personnel</TableHead>
+                        <TableHead>Position</TableHead>
+                        <TableHead className="text-right">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {emailResult.emails.map((e) => (
+                        <TableRow key={e.email}>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <code className="font-mono text-xs">{e.email}</code>
+                              <button
+                                onClick={() => copyText(e.email, "Email address copied")}
+                                className="text-muted-foreground transition-colors hover:text-foreground"
+                                aria-label={`Copy ${e.email}`}
+                              >
+                                <Copy className="h-3.5 w-3.5" aria-hidden />
+                              </button>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {e.firstName || e.lastName ? [e.firstName, e.lastName].filter(Boolean).join(" ") : "—"}
+                          </TableCell>
+                          <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground" title={e.position ?? undefined}>
+                            {e.position ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Badge
+                              variant="outline"
+                              className={
+                                e.verified
+                                  ? "border-[color-mix(in_oklch,var(--chart-4)_45%,transparent)] text-[color-mix(in_oklch,var(--chart-4)_80%,var(--foreground))]"
+                                  : e.type === "personal"
+                                    ? "border-primary/45 text-primary"
+                                    : ""
+                              }
+                            >
+                              {e.verified ? "Verified" : e.type === "personal" ? "Personnel" : e.type === "generic" ? "Company inbox" : "Unverified pattern"}
+                            </Badge>
+                            {e.confidence != null ? <span className="ml-2 font-mono text-[10px] text-muted-foreground">{e.confidence}%</span> : null}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-muted-foreground">
+                  {emailResult.emails.length} address{emailResult.emails.length === 1 ? "" : "es"} found — verify before use; contact data is not stored.
+                </p>
+                {emailResult.emails.length > 0 ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => copyText("All addresses copied", emailResult.emails.map((e) => e.email).join("\n"))}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden /> Copy all
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className="flex gap-2 border-t pt-3">
+                <Input
+                  placeholder="Different domain, e.g. acme.com"
+                  value={manualDomain}
+                  onChange={(e) => setManualDomain(e.target.value)}
+                  aria-label="Retry with a different domain"
+                />
+                <Button variant="outline" className="gap-1.5" onClick={() => emailTarget && findEmails(emailTarget)} disabled={!manualDomain.trim()}>
+                  <Globe className="h-4 w-4" aria-hidden /> Retry
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
