@@ -358,9 +358,9 @@ export function Ticker({ items }: { items: TickerItem[] }) {
   if (!items.length) return null;
   const strip = (
     <div className="flex shrink-0 items-center" aria-hidden={false}>
-      {items.map((it) => (
+      {items.map((it, i) => (
         <button
-          key={it.id}
+          key={`${it.id}-${i}`}
           onClick={() => navigate(`/case/${it.id}`)}
           className="group flex items-center gap-2 whitespace-nowrap px-5 py-1.5 text-[11px]"
           title={`${it.title} — ${it.court}`}

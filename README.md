@@ -196,7 +196,10 @@ admin writes and sync require `role=ADMIN`.
 | GET | `/api/news` | News — `category?, limit?` |
 | GET | `/api/sources` | Data-source registry + live health for the sync pipeline |
 | GET/POST/DELETE | `/api/watchlist` | User watchlist (auth required) |
-| GET/POST | `/api/sync` | Sync log / **run refresh now (admin)** |
+| GET | `/api/sync` | Sync log
+| POST | `/api/sync` | **(admin)** Run refresh now |
+| GET | `/api/admin/litigants` | **(admin)** Litigant intelligence table — every party with plaintiff/defendant splits, active cases, last filing, top opponents — `q, type, sort, page, pageSize` |
+| GET | `/api/admin/litigants/:slug/emails` | **(admin)** On-demand company contact lookup — resolves the official domain (Wikidata, or manual `?domain=`) and searches official/departmental emails; named personnel when `HUNTER_API_KEY` is set |
 | GET | `/api/health` | Liveness + DB check |
 
 Try it:
@@ -221,8 +224,10 @@ curl -X POST "http://localhost:3000/api/sync" -b "pp_session=<admin-session>"
    `outputFileTracingIncludes` bundles the Prisma engine into the serverless functions.
 
 The Vercel deployment is **read-only by design** (ephemeral serverless disk): every page, search
-and chart works; sign-in, watchlists and refresh writes return a friendly 503. For a writable
-deployment, point `DATABASE_URL` at any hosted database (Turso, Neon, Supabase…) — everything else
+and chart works, and **sign-in works too** — sessions are stateless signed cookies that need no
+database write (see `src/lib/auth.ts`). Creating accounts, watchlist changes and refresh writes
+still return a friendly 503 because those rows could not persist. For a writable deployment,
+point `DATABASE_URL` at any hosted database (Turso, Neon, Supabase…) — everything else
 stays the same. Run the sync from the admin console of the writable deployment whenever you want
 fresh data.
 
@@ -266,6 +271,8 @@ vercel.json
 - **Patent / CasePatent** — US formats, assertion counts derived across cases
 - **CaseEvent** — docket timeline (filing, answer, Markman, trial, verdict/settlement…)
 - **SyncLog** — audit trail of every pipeline run
+
+---
 
 ## License
 
