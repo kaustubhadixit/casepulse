@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { runManualSync } from "@/lib/sync";
-import { limitOr429, jsonErr } from "@/lib/api-guard";
+import { limitOr429, jsonErr, guardWrite } from "@/lib/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +47,11 @@ export async function POST(request: NextRequest) {
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
+
+  // Ingestion writes rows — fail fast with a clear message on read-only
+  // (serverless SQLite snapshot) deployments instead of failing silently.
+  const readonly = guardWrite();
+  if (readonly) return readonly;
 
   try {
     const result = await runManualSync();

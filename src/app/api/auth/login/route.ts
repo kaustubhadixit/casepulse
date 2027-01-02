@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
 import { createSession } from "@/lib/auth";
-import { limitOr429, guardWrite } from "@/lib/api-guard";
+import { limitOr429 } from "@/lib/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,9 @@ export async function POST(request: NextRequest) {
   // brute-force protection: 10 attempts / minute / IP
   const limited = limitOr429(request, "auth-login", 10);
   if (limited) return limited;
-  const readonly = guardWrite();
-  if (readonly) return readonly;
+  // NOTE: no guardWrite() here — sign-in is a pure read + stateless signed
+  // cookie (see src/lib/auth.ts) and must work on read-only deployments
+  // too. Real data writes (register, watchlist, sync) stay guarded.
   try {
     const body = await request.json();
     const parsed = schema.safeParse(body);
